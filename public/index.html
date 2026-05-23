@@ -1,441 +1,222 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pago seguro con Mercado Pago</title>
-
-  <script src="https://sdk.mercadopago.com/js/v2"></script>
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout - Layers</title>
   <style>
-    /* ── UI CLÁSICA MERCADO PAGO CLARO Y LEGIBLE ──────────────────────── */
-    :root {
-      --mp-blue:    #009ee3;
-      --mp-bg:      #f5f5f5;
-      --card-bg:    #ffffff;
-      --text-main:  #333333;
-      --text-muted: #999999;
-      --border:     #e6e6e6;
-      --error:      #f23d4f;
-      --radius:     6px;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
-      background-color: var(--mp-bg);
-      color: var(--text-main);
-      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background-color: #ffffff; color: #333333;
     }
+    .checkout-layout { display: flex; min-height: 100vh; flex-direction: column-reverse; }
+    .form-column { flex: 1; padding: 40px 20px; max-width: 550px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+    .summary-column { background-color: #fafafa; border-bottom: 1px solid #e3e3e3; padding: 30px 20px; }
+    .shop-title { font-size: 24px; font-weight: 500; margin-bottom: 20px; letter-spacing: 0.5px; }
+    .section-title { font-size: 17px; font-weight: 500; margin: 20px 0 10px 0; }
+    .input-group { margin-bottom: 12px; }
+    .input-field { width: 100%; padding: 12px; border: 1px solid #d9d9d9; border-radius: 5px; font-size: 14px; box-sizing: border-box; }
+    .input-field:focus { border-color: #1773b0; outline: none; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-shopify { background-color: #1773b0; color: white; padding: 16px 20px; border: none; border-radius: 5px; font-size: 15px; font-weight: 500; width: 100%; cursor: pointer; margin-top: 20px; text-align: center; text-decoration: none; display: block; box-sizing: border-box; }
+    .price-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: #545454; }
+    .price-total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 600; color: #323232; border-top: 1px solid #e3e3e3; padding-top: 14px; margin-top: 14px; }
+    
+    /* Caja Mercado Pago */
+    .mp-box-header { background-color: #009ee3; color: white; padding: 12px; border-radius: 5px 5px 0 0; display: flex; align-items: center; font-weight: 500; font-size: 14px; }
+    .mp-box-header img { height: 20px; margin-right: 8px; }
+    .mp-box-body { border: 1px solid #e6e6e6; border-top: none; padding: 20px; border-radius: 0 0 5px 5px; background: #fff; }
+    
+    /* Selector de Cuotas */
+    .cuotas-container { margin-top: 15px; }
+    .cuota-option { display: flex; align-items: center; padding: 14px; border: 1px solid #ededed; margin-bottom: 8px; border-radius: 4px; }
+    .cuota-option input { margin-right: 12px; transform: scale(1.1); }
+    .cuota-text { font-size: 14px; color: #333; font-weight: 500; }
+    .cuota-detail { font-size: 12px; color: #00a650; margin-left: auto; font-weight: 600; }
 
-    .checkout-wrapper {
-      width: 100%;
-      max-width: 440px;
+    /* Estilos para el banner de Alerta de Carrito Mixto */
+    .alert-banner { background-color: #fff6f6; border: 1px solid #e0b4b4; color: #9f3a38; padding: 16px; border-radius: 5px; margin-top: 15px; font-size: 14px; line-height: 1.5; }
+    .alert-banner strong { display: block; margin-bottom: 5px; font-size: 15px; }
+
+    .hidden { display: none !important; }
+    @media (min-width: 1000px) {
+      .checkout-layout { flex-direction: row; }
+      .summary-column { width: 38%; border-bottom: none; border-left: 1px solid #e3e3e3; padding: 60px 40px; }
     }
-
-    .card {
-      background: var(--card-bg);
-      border-radius: var(--radius);
-      box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-      padding: 24px;
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 16px;
-      margin-bottom: 20px;
-    }
-
-    header .title-area h1 {
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    header .title-area p {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    header .mp-badge {
-      font-size: 11px;
-      background: #e4f0fa;
-      color: #2968c4;
-      padding: 4px 8px;
-      border-radius: 3px;
-      font-weight: bold;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .order-summary {
-      background: #f9f9f9;
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      margin-bottom: 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border: 1px solid var(--border);
-    }
-
-    .summary-label { font-size: 14px; color: #666666; }
-    .summary-amount { font-size: 18px; font-weight: 600; color: var(--text-main); }
-
-    .form-group { margin-bottom: 16px; }
-    .form-row { display: flex; gap: 12px; }
-    .form-row .form-group { flex: 1; }
-
-    label {
-      display: block;
-      font-size: 13px;
-      color: #333333;
-      margin-bottom: 6px;
-    }
-
-    .mp-input-container, input, select {
-      width: 100%;
-      height: 44px;
-      background-color: #ffffff;
-      border: 1px solid #cccccc;
-      border-radius: var(--radius);
-      color: #333333;
-      padding: 0 12px;
-      font-size: 15px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-      display: flex;
-      align-items: center;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--mp-blue);
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(0, 158, 227, 0.2);
-    }
-
-    select {
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%23666666' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: calc(100% - 14px) center;
-      cursor: pointer;
-    }
-
-    .btn {
-      width: 100%;
-      height: 48px;
-      background-color: var(--mp-blue);
-      border: none;
-      border-radius: var(--radius);
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 8px;
-    }
-
-    .btn:hover:not(:disabled) { background-color: #0080b7; }
-    .btn:disabled { background-color: #e6e6e6; color: #a6a6a6; cursor: not-allowed; }
-
-    .error-box {
-      background: #fef0f1;
-      border: 1px solid #fcc2c7;
-      color: var(--error);
-      padding: 12px;
-      border-radius: var(--radius);
-      font-size: 13px;
-      margin-bottom: 16px;
-      display: none;
-    }
-
-    .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: #ffffff;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
-
 <body>
 
-<div class="checkout-wrapper" id="checkout-screen">
-  <div class="card">
-    <header>
-      <div class="title-area">
-        <h1>Ingresa los datos de tu tarjeta</h1>
-        <p>Transacción segura cifrada</p>
-      </div>
-      <span class="mp-badge">Mercado Pago</span>
-    </header>
-
-    <div id="error-msg" class="error-box"></div>
-
-    <div id="checkout-content">
-      <div class="order-summary">
-        <span class="summary-label">Total a pagar:</span>
-        <span class="summary-amount" id="total-price-display">S/ 0.00</span>
+  <div class="checkout-layout">
+    <div class="form-column">
+      <div class="shop-title">Layers</div>
+      
+      <div id="paso-envio">
+        <div class="section-title">Contacto</div>
+        <div class="input-group"><input type="email" placeholder="Correo electrónico" class="input-field" id="form-email" required></div>
+        <div class="section-title">Entrega</div>
+        <div class="input-group row-2"><input type="text" placeholder="Nombre" class="input-field"><input type="text" placeholder="Apellidos" class="input-field"></div>
+        <div class="input-group"><input type="text" placeholder="Dirección" class="input-field"></div>
+        <div class="input-group row-2"><input type="text" placeholder="Ciudad" class="input-field"><input type="text" placeholder="Teléfono" class="input-field"></div>
+        <button type="button" class="btn-shopify" onclick="irAlPago()">Continuar con el pago</button>
       </div>
 
-      <form id="form-checkout">
-        <div class="form-group">
-          <label>Número de tarjeta</label>
-          <div id="form-checkout__cardNumber" class="mp-input-container"></div>
+      <div id="paso-pago" class="hidden">
+        <div class="section-title">Pago</div>
+        <p style="font-size: 13px; color: #666; margin-bottom: 15px;">Todas las transacciones son seguras y están encriptadas.</p>
+        
+        <div id="banner-carrito-mixto" class="alert-banner hidden">
+          <strong>⚠️ Aviso importante sobre tu orden</strong>
+          Tu carrito contiene una combinación de alfombras y otros artículos. Para poder ofrecerte los beneficios de cuotas sin intereses, las alfombras deben adquirirse de manera independiente. Por favor, <strong>realiza la compra de tus otros productos por separado</strong>.
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label>Vencimiento</label>
-            <div id="form-checkout__expirationDate" class="mp-input-container"></div>
+        <div id="contenedor-pasarela-mp">
+          <div class="mp-box-header">
+            <img src="https://http2.mlstatic.com/frontend-assets/mp-web-navigation/ui-navigation/5.4.1/mercadopago/logo__small.g.svg" alt="MP">
+            <span>Mercado Pago · Opciones de pago</span>
           </div>
-          <div class="form-group">
-            <label>Código de seguridad (CVV)</label>
-            <div id="form-checkout__securityCode" class="mp-input-container"></div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="form-checkout__cardholderName">Nombre del titular</label>
-          <input type="text" id="form-checkout__cardholderName" placeholder="Como figura en la tarjeta" required />
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="form-checkout__identificationType">Tipo de documento</label>
-            <select id="form-checkout__identificationType" required></select>
-          </div>
-          <div class="form-group">
-            <label for="form-checkout__identificationNumber">Número de documento</label>
-            <input type="text" id="form-checkout__identificationNumber" placeholder="Número" required />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="form-checkout__cardholderEmail">E-mail</label>
-          <input type="email" id="form-checkout__cardholderEmail" placeholder="ejemplo@correo.com" required />
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="form-checkout__issuer">Banco emisor</label>
-            <select id="form-checkout__issuer" required>
-              <option value="default" selected>Banco de la Tarjeta</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="form-checkout__installments">Cuotas sin interés</label>
-            <select id="form-checkout__installments" required>
-              <option value="" disabled selected>Escribe tu tarjeta...</option>
-            </select>
+          <div class="mp-box-body">
+            <label id="titulo-cuotas" style="font-size: 14px; font-weight: 600; color: #333;">¿En cuántas cuotas deseas pagar?</label>
+            
+            <div class="cuotas-container">
+              <div class="cuota-option">
+                <input type="radio" name="cuotas_seleccionadas" value="1" checked>
+                <span class="cuota-text" id="txt-cuota-1">1 cuota de S/ 0.00</span>
+                <span class="cuota-detail" id="badge-interes">Sin intereses</span>
+              </div>
+              
+              <div class="cuota-option opcion-alfombra">
+                <input type="radio" name="cuotas_seleccionadas" value="3">
+                <span class="cuota-text" id="txt-cuota-3">3 cuotas de S/ 0.00</span>
+              </div>
+              <div class="cuota-option opcion-alfombra">
+                <input type="radio" name="cuotas_seleccionadas" value="6">
+                <span class="cuota-text" id="txt-cuota-6">6 cuotas de S/ 0.00</span>
+              </div>
+              <div class="cuota-option opcion-alfombra">
+                <input type="radio" name="cuotas_seleccionadas" value="12">
+                <span class="cuota-text" id="txt-cuota-12">12 cuotas de S/ 0.00</span>
+              </div>
+            </div>
           </div>
         </div>
 
-        <button type="submit" id="pay-btn" class="btn">Pagar</button>
-      </form>
+        <button type="button" class="btn-shopify" id="btn-finalizar" onclick="pagarConPreferencia()">Pagar ahora con Mercado Pago</button>
+        <button type="button" class="btn-shopify" style="background-color: #545454; margin-top: 10px;" onclick="regresarAEnvio()">Regresar a envío</button>
+      </div>
+    </div>
+
+    <div class="summary-column">
+      <p style="font-weight: 500; margin: 0 0 15px 0;">Resumen del pedido</p>
+      <div id="items-checkout" style="font-size: 14px; margin-bottom: 15px; color:#555;"></div>
+      <div class="price-row"><span>Subtotal</span><span id="subtotal-display">S/ 0.00</span></div>
+      <div class="price-row"><span>Envío</span><span style="color: #545454; font-size: 13px;">Gratis</span></div>
+      <div class="price-total"><span>Total</span><span id="total-display">S/ 0.00</span></div>
     </div>
   </div>
-</div><script>
-  // 🛠️ LLAVE PÚBLICA DE PRODUCCIÓN O PRUEBAS
-  const MP_PUBLIC_KEY = 'APP_USR-25809e5a-da1e-4db7-a54d-71ba93c9fa29';
-  const mp = new MercadoPago(MP_PUBLIC_KEY, { locale: 'es-PE' });
-  
-  let totalAmount = 0;
-  let cardPaymentMethodId = 'visa';
-  let shopifyCartToken = ''; // 🔑 CORRECCIÓN: Almacena el token del carrito globalmente
 
-  document.addEventListener('DOMContentLoaded', async () => {
+  <script>
+    let totalAmount = 0;
+    let tieneAlfombra = false;
+    let tieneOtroProducto = false;
+    let esCarritoMixto = false;
+
     const urlParams = new URLSearchParams(window.location.search);
-    const datosUrl = urlParams.get('data');
+    const dataBase64 = urlParams.get('data');
 
-    if (!datosUrl) {
-      mostrarErrorFatal("No se recibieron datos válidos de compra.");
-      return;
-    }
-
-    try {
-      const jsonDecodificado = decodeURIComponent(escape(atob(datosUrl)));
-      const cartData = JSON.parse(jsonDecodificado);
-      
-      totalAmount = cartData.total_price;
-      shopifyCartToken = cartData.token || ''; // 🔑 Extrae la huella del carrito de Shopify
-      
-      document.getElementById('total-price-display').innerText = `S/ ${totalAmount.toFixed(2)}`;
-
-      inicializarCamposSeguros();
-
-    } catch (err) {
-      mostrarErrorFatal("Error al procesar la información del pedido.");
-    }
-  });
-
-  function inicializarCamposSeguros() {
-    const estiloCampos = {
-      color: '#333333',
-      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: '15px',
-      placeholder: {
-        color: '#999999'
-      }
-    };
-
-    const cardNumber = mp.fields.create('cardNumber', estiloCampos);
-    cardNumber.mount('form-checkout__cardNumber');
-
-    const expirationDate = mp.fields.create('expirationDate', estiloCampos);
-    expirationDate.mount('form-checkout__expirationDate');
-
-    const securityCode = mp.fields.create('securityCode', estiloCampos);
-    securityCode.mount('form-checkout__securityCode');
-
-    // Cargar documentos
-    (async function cargarDocumentos() {
+    if (dataBase64) {
       try {
-        const docTypes = await mp.getIdentificationTypes();
-        const selectDoc = document.getElementById('form-checkout__identificationType');
-        selectDoc.innerHTML = '';
-        docTypes.forEach(d => {
-          let o = document.createElement('option');
-          o.value = d.id; o.textContent = d.name;
-          selectDoc.appendChild(o);
-        });
-      } catch (e) { console.error("Error obteniendo documentos:", e); }
-    })();
-
-    // Controlador dinámico de cuotas y marcas
-    cardNumber.on('binChange', async (data) => {
-      const bin = data.bin;
-      const selectIssuer = document.getElementById('form-checkout__issuer');
-      const selectInstallments = document.getElementById('form-checkout__installments');
-      
-      if (!bin) {
-        selectIssuer.innerHTML = '<option value="default" selected>Introduce tu tarjeta...</option>';
-        selectInstallments.innerHTML = '<option value="" disabled selected>Introduce tu tarjeta...</option>';
-        return;
-      }
-
-      try {
-        const paymentMethods = await mp.getPaymentMethods({ bin });
-        if (paymentMethods && paymentMethods.length > 0) {
-          cardPaymentMethodId = paymentMethods[0].id;
-          const nombreFormateado = cardPaymentMethodId.charAt(0).toUpperCase() + cardPaymentMethodId.slice(1);
-          selectIssuer.innerHTML = `<option value="default" selected>${nombreFormateado} de Prueba</option>`;
-        } else {
-          selectIssuer.innerHTML = '<option value="default" selected>Tarjeta de Crédito</option>';
-        }
-      } catch (err) {
-        selectIssuer.innerHTML = '<option value="default" selected>Tarjeta de Crédito</option>';
-      }
-
-      // Forzar cuotas sin interés en base a tu regla gerencial de Layers
-      selectInstallments.innerHTML = '';
-      const plazos = [3, 6, 12];
-      plazos.forEach(meses => {
-        let cuotaMensual = totalAmount / meses;
-        let o = document.createElement('option');
-        o.value = meses.toString();
-        o.textContent = `${meses} cuotas sin interés de S/ ${cuotaMensual.toFixed(2)}`;
-        selectInstallments.appendChild(o);
-      });
-    });
-
-    // Envío del formulario integrado con tu Backend v2
-    const form = document.getElementById('form-checkout');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      ocultarError();
-      setLoading(true);
-
-      try {
-        const cardToken = await mp.createCardToken({
-          cardholderName: document.getElementById('form-checkout__cardholderName').value,
-          identificationType: document.getElementById('form-checkout__identificationType').value,
-          identificationNumber: document.getElementById('form-checkout__identificationNumber').value,
-          cardholderEmail: document.getElementById('form-checkout__cardholderEmail').value
-        });
-
-        if (!cardToken || !cardToken.id) {
-          throw new Error("No se pudo procesar la tarjeta. Verifica los números ingresados.");
-        }
-
-        // 🔄 CORRECCIÓN: Nombres de propiedades idénticas a lo que espera tu Backend en Node
-        const transactionPayload = {
-          token: cardToken.id,
-          installments: parseInt(document.getElementById('form-checkout__installments').value),
-          transactionAmount: totalAmount,
-          paymentMethodId: cardPaymentMethodId,
-          cartToken: shopifyCartToken, // 🔑 Envía el token original para el Webhook
-          description: 'Compra de Alfombras - Layers Perú',
-          payer: {
-            email: document.getElementById('form-checkout__cardholderEmail').value,
-            identification: {
-              type: document.getElementById('form-checkout__identificationType').value,
-              number: document.getElementById('form-checkout__identificationNumber').value
-            }
+        const datosDecodificados = JSON.parse(decodeURIComponent(escape(atob(dataBase64))));
+        totalAmount = datosDecodificados.total_price / 100;
+        
+        let nombresProductos = [];
+        datosDecodificados.items.forEach(item => {
+          nombresProductos.push(`${item.quantity}x ${item.title}`);
+          
+          // Evaluar tipos de productos en la lista
+          if (item.title.toLowerCase().includes('alfombra') || item.title.toLowerCase().includes('carpet')) {
+            tieneAlfombra = true;
+          } else {
+            tieneOtroProducto = true;
           }
-        };
+        });
+        
+        // Bloqueo estricto solicitado por gerencia: ¿Están mezclados?
+        if (tieneAlfombra && tieneOtroProducto) {
+          esCarritoMixto = true;
+        }
 
-        const serverResponse = await fetch('/api/procesar-pago', {
+        document.getElementById('items-checkout').innerText = nombresProductos.join(', ');
+      } catch (e) { console.error(e); totalAmount = 100.00; }
+    }
+
+    const formatPEN = (monto) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(monto);
+    document.getElementById('subtotal-display').innerText = formatPEN(totalAmount);
+    document.getElementById('total-display').innerText = formatPEN(totalAmount);
+
+    // CONTROL INTELIGENTE DE PANTALLA SEGÚN PRODUCTOS
+    if (esCarritoMixto) {
+      // CASO MIXTO: Se muestra la advertencia y se bloquea el flujo de cobro
+      document.getElementById('banner-carrito-mixto').classList.remove('hidden');
+      document.getElementById('contenedor-pasarela-mp').classList.add('hidden');
+      document.getElementById('btn-finalizar').classList.add('hidden');
+    } else if (!tieneAlfombra) {
+      // CASO SOLO OTROS PRODUCTOS: 1 cuota normal y se ocultan los plazos largos
+      document.querySelectorAll('.opcion-alfombra').forEach(el => el.classList.add('hidden'));
+      document.getElementById('titulo-cuotas').innerText = "Medio de Pago Seleccionado:";
+      document.getElementById('badge-interes').innerText = "Pago Regular";
+      document.getElementById('txt-cuota-1').innerText = `1 cuota normal de ${formatPEN(totalAmount)}`;
+    } else {
+      // CASO PURA ALFOMBRA: Todo limpio y habilitado con cuotas extendidas
+      document.getElementById('txt-cuota-1').innerText = `1 cuota normal de ${formatPEN(totalAmount)}`;
+      document.getElementById('txt-cuota-3').innerText = `3 cuotas sin intereses de ${formatPEN(totalAmount / 3)}`;
+      document.getElementById('txt-cuota-6').innerText = `6 cuotas sin intereses de ${formatPEN(totalAmount / 6)}`;
+      document.getElementById('txt-cuota-12').innerText = `12 cuotas sin intereses de ${formatPEN(totalAmount / 12)}`;
+    }
+
+    function irAlPago() {
+      if(!document.getElementById('form-email').value) { alert("Por favor escribe tu correo."); return; }
+      document.getElementById('paso-envio').classList.add('hidden');
+      document.getElementById('paso-pago').classList.remove('hidden');
+    }
+
+    function regresarAEnvio() {
+      document.getElementById('paso-pago').classList.add('hidden');
+      document.getElementById('paso-envio').classList.remove('hidden');
+    }
+
+    async function pagarConPreferencia() {
+      const cuotasElegidas = tieneAlfombra ? document.querySelector('input[name="cuotas_seleccionadas"]:checked').value : "1";
+      const emailInput = document.getElementById('form-email').value;
+      const btn = document.getElementById('btn-finalizar');
+      
+      btn.innerText = "Abriendo Pasarela Segura...";
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/api/crear_preferencia', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(transactionPayload)
+          body: JSON.stringify({
+            amount: totalAmount,
+            email: emailInput,
+            installments: parseInt(cuotasElegidas)
+          })
         });
 
-        const paymentResult = await serverResponse.json();
-
-        if (paymentResult.status === 'approved') {
-          // 🔑 CORRECCIÓN: Redirige dinámicamente usando el link de retorno a Shopify provisto por tu backend
-          window.location.href = paymentResult.redirectUrl; 
+        const data = await response.json();
+        if (data.init_point) {
+          window.location.href = data.init_point;
         } else {
-          setLoading(false);
-          mostrarError(`Transacción denegada: ${paymentResult.message || 'Por favor, intente con otra tarjeta.'}`);
+          alert("Error en pasarela.");
+          btn.disabled = false; btn.innerText = "Pagar ahora con Mercado Pago";
         }
-
-      } catch (err) {
-        setLoading(false);
-        mostrarError(err.message);
+      } catch (error) {
+        alert("Error de conexión.");
+        btn.disabled = false; btn.innerText = "Pagar ahora con Mercado Pago";
       }
-    });
-  }
-
-  function setLoading(loading) {
-    const btn = document.getElementById('pay-btn');
-    btn.disabled = loading;
-    btn.innerHTML = loading ? `<span class="spinner"></span> Procesando...` : `Pagar`;
-  }
-
-  function mostrarError(msg) {
-    const box = document.getElementById('error-msg');
-    box.innerText = msg;
-    box.style.display = 'block';
-  }
-
-  function ocultarError() { document.getElementById('error-msg').style.display = 'none'; }
-
-  function mostrarErrorFatal(msg) {
-    document.getElementById('checkout-screen').innerHTML = `
-      <div class="card" style="text-align:center; padding:40px 20px;">
-        <div style="font-size:40px; margin-bottom:12px;">⚠️</div>
-        <div style="color:red; font-size:14px;">${msg}</div>
-      </div>`;
-  }
-</script>
-
+    }
+  </script>
 </body>
 </html>
